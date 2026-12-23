@@ -5,17 +5,44 @@
 <meta name="theme-color" content="#FFD23F"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="הקניות">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <style>html,body{margin:0;height:100%;background:#FFD23F;overflow:hidden}body{padding-top:env(safe-area-inset-top);box-sizing:border-box}iframe{border:0;width:100%;height:100%;display:block;position:relative;z-index:1}
-#s{position:fixed;inset:0;display:grid;place-items:center}#s img{width:150px;border-radius:34px;animation:b .7s ease-in-out infinite alternate}@keyframes b{to{transform:translateY(-14px)}}@media(prefers-reduced-motion:reduce){#s img{animation:none}}</style></head>
+#s{position:fixed;inset:0;display:grid;place-items:center}#s img{width:150px;border-radius:34px;animation:b .7s ease-in-out infinite alternate}@keyframes b{to{transform:translateY(-14px)}}@media(prefers-reduced-motion:reduce){#s img{animation:none}}
+#p{position:fixed;inset:0;z-index:2;background:rgba(6,16,11,.55);display:grid;place-items:end center}#p[hidden]{display:none}
+#p div{background:#fff;color:#10261C;width:100%;max-width:560px;box-sizing:border-box;border-radius:30px 30px 0 0;padding:28px 20px calc(22px + env(safe-area-inset-bottom));font:16px/1.4 system-ui,sans-serif;text-align:center}
+#p h2{margin:0 0 6px;font-size:24px}#p p{margin:0 0 18px}#p button{width:100%;min-height:54px;border:0;border-radius:18px;font:600 18px system-ui,sans-serif;background:#10261C;color:#fff}#p #n{background:none;color:#10261C;font-size:16px}</style></head>
 <body><div id="s"><img src="icon-512.png" alt="טוען"></div>
 <iframe id="f" title="הקניות שלנו" allow="camera; screen-wake-lock; clipboard-read; clipboard-write" src="https://script.google.com/macros/s/AKfycbywAGBXGsvlrDHBetvFdXPwztwBWhK4FYq27zo3FqDoHCMpAKhXdXhV9kWUwkGEHCs/exec"></iframe>
+<div id="p" hidden role="dialog" aria-labelledby="pt"><div><h2 id="pt">להפעיל התראות?</h2><p id="pp"></p><button id="y" type="button">להפעיל</button><button id="n" type="button">לא עכשיו</button></div></div>
 <script>
+// alerts: the phone gives its address to this page only, and we pass it on to the app inside
+const can='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window, ios=/iPhone|iPad/.test(navigator.userAgent), PT='פתק חדש, לב ועגלה מוכנה יגיעו לטלפון.';
+let app=null, key='';
+const say=m=>{ if(app) app.w.postMessage({slPush:m},app.o); };
+const reg=()=>navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready);
+const status=async fresh=>{
+  if(!can) return say({can:false,need:ios&&!navigator.standalone?'install':''});
+  let sub=null; try{ if(Notification.permission==='granted') sub=await (await reg()).pushManager.getSubscription(); }catch(e){}
+  say({can:true,perm:Notification.permission,sub:sub&&sub.toJSON(),fresh:!!(fresh&&sub)});
+};
+const bytes=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+y.onclick=async()=>{
+  y.disabled=true;
+  try{
+    if(await Notification.requestPermission()!=='granted'){ p.hidden=true; return status(); }
+    const m=(await reg()).pushManager, old=await m.getSubscription(); if(old) await old.unsubscribe();
+    await m.subscribe({userVisibleOnly:true,applicationServerKey:bytes(key)}); p.hidden=true; await status(true);
+  }catch(e){ pp.textContent='לא הצליח. נסו שוב.'; }finally{ y.disabled=false; }
+};
+n.onclick=()=>{ p.hidden=true; };
 setTimeout(()=>s.remove(),30000);
 // keeps this phone's entry for the app. Only a frame inside our own iframe may ask for it.
 const inside=w=>{ try{ for(let i=0;w&&i<6;i++){ if(w===f.contentWindow) return true; if(w===w.parent) return false; w=w.parent; } }catch(e){} return false; };
 addEventListener('message',e=>{
   if(!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)||!inside(e.source)||!e.data) return;
   try{
-    if(typeof e.data.slTok==='string') localStorage.setItem('sl-tok',e.data.slTok);
+    if(e.data.slPushAsk){ app={w:e.source,o:e.origin}; status(); }
+    else if(typeof e.data.slPushOn==='string'&&/^[\w-]{87}$/.test(e.data.slPushOn)&&can){ app={w:e.source,o:e.origin}; key=e.data.slPushOn; pp.textContent=PT; p.hidden=false; }
+    else if(e.data.slPushOff){ if(can) navigator.serviceWorker.getRegistration().then(r=>r&&r.pushManager.getSubscription()).then(s=>s&&s.unsubscribe()); }
+    else if(typeof e.data.slTok==='string') localStorage.setItem('sl-tok',e.data.slTok);
     else if(e.data.slAsk){ const t=localStorage.getItem('sl-tok'); if(t) e.source.postMessage({slTok:t},e.origin); }
   }catch(_){}
 });
