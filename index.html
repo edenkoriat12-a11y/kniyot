@@ -43,7 +43,8 @@ addEventListener('message',e=>{
     else if(typeof e.data.slPushOn==='string'&&/^[\w-]{87}$/.test(e.data.slPushOn)&&can){ app={w:e.source,o:e.origin}; key=e.data.slPushOn; pp.textContent=PT; p.hidden=false; }
     else if(e.data.slPushOff){ if(can) navigator.serviceWorker.getRegistration().then(r=>r&&r.pushManager.getSubscription()).then(s=>s&&s.unsubscribe()); }
     else if(typeof e.data.slTok==='string') localStorage.setItem('sl-tok',e.data.slTok);
-    else if(e.data.slAsk){ const t=localStorage.getItem('sl-tok'); if(t) e.source.postMessage({slTok:t},e.origin); }
+    else if(typeof e.data.slKeep==='string'&&e.data.slKeep.length<100000) localStorage.setItem('sl-keep',e.data.slKeep);
+    else if(e.data.slAsk){ const t=localStorage.getItem('sl-tok'), k=localStorage.getItem('sl-keep'); if(t) e.source.postMessage({slTok:t},e.origin); if(k) e.source.postMessage({slKeep:k},e.origin); }
   }catch(_){}
 });
 </script></body></html>
